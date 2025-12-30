@@ -1,0 +1,121 @@
+
+--a. Mostrar los datos de los participantes y sus puntajes según el tipo de torneo de los torneos del 2021.
+
+
+Select p.nombre, p.participanteID, t.tipo , SUM(pu.puntos) as 'Total puntos'
+from Participante p join Inscripcion i on p.participanteID=i.participanteID
+left join puesto_puntos pu on i.posicion=pu.puesto
+join Torneo t on i.torneoID=t.torneoID
+where Year(t.fecha)='2021'
+GROUP by t.tipo, p.nombre, p.participanteID
+order by t.tipo
+
+
+
+
+--Consulta intermedia donde muestran los puntos de los participantes antes de sumarlos.
+Select p.nombre, p.participanteID, t.tipo , pu.puntos
+from Participante p join Inscripcion i on p.participanteID=i.participanteID
+left join puesto_puntos pu on i.posicion=pu.puesto
+join Torneo t on i.torneoID=t.torneoID
+where Year(t.fecha)='2021'
+
+
+--b.Del total de inscripciones de cada participante, mostrar cuál fue el mayor puntaje, cual fue el promedio y cuál fue el menor valor para cada tipo de torneo.
+Select p.nombre, t.tipo, ISNULL(max(pu.puntos),0) as 'Mayor puntaje', ISNULL(min(pu.puntos),0) as 'Menor Puntaje', ISNULL(AVG(pu.puntos),0) as 'Promedio puntaje'
+from Participante p join Inscripcion i on p.participanteID=i.participanteID
+join Torneo t on i.torneoID=t.torneoID
+left join puesto_puntos pu on i.posicion=pu.puesto
+group by p.nombre, t.tipo
+
+--c. Para cada tipo de torneo con alguno finalizado, mostrar nombre, país, ciudad, nivel, cantidad de participantes 
+--si algún tipo de torneo está planificado o en progreso también deben mostrarse sus datos.
+SELECT t.nombre, t.tipo, l.pais, l.ciudad, t.Nivel, count(i.torneoID) as 'Cantidad de inscriptos', t.estado
+from Torneo t join Locacion l on t.locID=l.locID
+join Inscripcion i on i.torneoID=t.torneoID
+where t.tipo in (select t.tipo from Torneo t where t.estado='Finalizado')
+and t.tipo not in(select t.tipo from Torneo t where t.estado='cancelado')
+GROUP by t.nombre, t.tipo, l.pais, l.ciudad, t.Nivel, t.estado
+
+
+--d. Mostrar los datos de los participantes que se inscribieron en todos los torneos de 
+--los últimos 2 años pero nunca se inscribieron en torneos tipo Racing. 
+select distinct p.*
+from Participante p
+where p.participanteID IN (
+select i.participanteID
+from Inscripcion i join Torneo t on i.torneoID=t.torneoID
+where t.fecha >= DATEADD(YEAR, -2, GETDATE())
+)
+and p.participanteID not in (
+select i.participanteID
+from Inscripcion i join Torneo t on i.torneoID=t.torneoID
+where t.tipo <> 'Racing'
+)
+
+--e. Mostrar los kiters que tengan años de competencia con mas de 1.200 puntos acumulados y no tengan años con menos de 3 
+--inscripciones en torneos de freestyle o kite-surf. 
+SELECT p.*
+from Participante p
+where p.participanteID in(
+
+
+Select i.participanteID
+from Inscripcion i left join puesto_puntos pu on i.posicion=pu.puesto
+join Torneo t on i.torneoID=t.torneoID
+GROUP by i.participanteID, t.tipo
+having SUM(pu.puntos) >1200
+)
+
+
+and p.participanteID not in(
+Select i.participanteID
+from Inscripcion i join Torneo t on i.torneoID=t.torneoID
+where t.tipo='freestyle' or t.tipo='kite-surf'
+GROUP by i.participanteID, t.tipo
+having count(i.participanteID)<3
+
+
+)
+
+--f. Mostrar los datos del torneo que recibió la mayor cantidad de inscripciones de los últimos 5 años, que no se 
+--realizaron en Brasil y que no tenga ganadores de Brasil.
+
+Select top 1 t.estado, t.fecha, t.locID, t.Nivel, t.nombre, t.tipo, t.torneoID
+from Torneo t join Inscripcion i on t.torneoID=i.torneoID
+where t.locID not in (
+select l.locID
+from Locacion l where l.pais='Brasil'
+)
+and i.participanteID not in(
+select p.participanteID
+from Participante p join Inscripcion i on p.participanteID=i.participanteID
+join Locacion l on l.locID=p.locID
+where l.pais='Brasil' and i.posicion BETWEEN 1 and 3
+)
+and t.fecha>= DATEADD(Year, -5, GetDate())
+group by t.nombre, t.fecha, t.locID, t.Nivel, t.estado, t.tipo, t.torneoID
+order By COUNT(i.inscripcionID) desc
+
+
+
+
+--Consulta intermedia que  muestra la cantidad de inscriptos . Es para verificar y corroborar.
+
+Select  t.nombre, COUNT(i.inscripcionID) as 'Cantidad Inscripcion', t.fecha
+from Torneo t join Inscripcion i on t.torneoID=i.torneoID
+where t.locID not in (
+select l.locID
+from Locacion l where l.pais='Brasil'
+)
+and i.participanteID not in(
+select p.participanteID
+from Participante p join Inscripcion i on p.participanteID=i.participanteID
+join Locacion l on l.locID=p.locID
+where l.pais='Brasil' and i.posicion BETWEEN 1 and 3
+)
+and t.fecha>= DATEADD(Year, -5, GetDate())
+group by t.nombre, t.fecha
+order By COUNT(i.inscripcionID) desc
+
+

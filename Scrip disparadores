@@ -1,0 +1,83 @@
+/*a. Realizar un disparador que lleve un mantenimiento de los puntos acumulados de un participante en el
+ año actual, este disparador debe controlar los puntos acumulados y al siguiente año debe reiniciar el contador. 
+ Agregar las columnas necesarias en las tablas.*/
+
+
+ALTER TABLE Participante
+ADD  puntos_acumulados INT ,
+   ano_actual INT DEFAULT YEAR(GETDATE()) 
+
+Create TRIGGER Ejercicio5a ON Inscripcion
+AFTER INSERT, UPDATE
+AS
+BEGIN
+
+
+  UPDATE Participante
+  SET puntos_acumulados =   (SELECT ISNULL(SUM(ISNULL(pp.puntos, 0)), 0) + ISNULL(p.puntos_acumulados, 0)
+                                  from inserted i
+                                JOIN Torneo t ON i.torneoID = t.torneoID
+                                join puesto_puntos pp  on pp.puesto = i.posicion
+                              WHERE i.participanteID = p.participanteID and Year(t.fecha) = YEAR(GETDATE()))
+             
+from Participante p
+   where  p.participanteID in (select participanteID from inserted)
+
+
+   UPDATE Participante
+  SET ano_actual =  YEAR(GETDATE())
+                     
+from participante p
+   where  p.participanteID in (select participanteID from inserted)
+
+
+END;
+
+
+
+/*b. Realizar un disparador que, ante la modificación de cualquier resultado de un torneo, 
+lleve un registro detallado en la tabla AuditTorneo (ver estructura de la tabla en el anexo del presente obligatorio).*/
+
+
+CREATE TRIGGER Ejercicio5b ON Inscripcion
+AFTER  UPDATE
+AS
+BEGIN
+IF UPDATE (inscripcionID) OR UPDATE (torneoID) OR UPDATE (participanteID) OR UPDATE (posicion)
+BEGIN
+INSERT INTO AuditInscripcion SELECT GETDATE(),HOST_NAME(),d.posicion, i.posicion
+from inserted i, deleted d
+where i.inscripcionID=d.inscripcionID
+
+
+END
+
+
+END
+
+--Evidencia del disparador anterior: (antes deben de estar ingresados los insert)
+
+update Inscripcion set posicion=1
+ where  Inscripcion.inscripcionID=4
+
+
+ /*c. Realizar un disparador que cuando se registra un kiter en un torneo se valide que 
+ el kiter tiene el nivel igual o superior al del torneo.Mostrar la lista de kiters que no se
+pudieron inscribir por no alcanzar el nivel.*/
+
+
+create TRIGGER Ejercicio5c
+ON Inscripcion
+INSTEAD of insert
+as BEGIN
+insert into Inscripcion  select i.inscripcionID, i.torneoID, i.participanteID, i.posicion
+from inserted i
+join Participante p on i.participanteID = p.participanteID
+join Torneo t on t.torneoID=i.torneoID
+where p.experiencia >= t.Nivel
+--Muestro en pantalla los no ingresados
+select i.inscripcionID, i.torneoID, i.participanteID, i.posicion
+from inserted i join Participante p on i.participanteID = p.participanteID
+join Torneo t on t.torneoID=i.torneoID
+where p.experiencia < t.Nivel
+end

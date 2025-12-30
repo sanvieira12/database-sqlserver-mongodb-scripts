@@ -1,0 +1,141 @@
+/*a. Escribir un procedimiento almacenado que reciba como parámetros un rango de fechas
+un tipo de torneo y retorne por parámetros el nombre del kiter que gano más en dicho
+rango de fechas (si hay más de uno, mostrar el primero).*/
+
+Create PROCEDURE proce1 @fecha1 DATE, @fecha2 date, @tipoTorneo varchar(50)
+AS
+BEGIN
+
+
+Declare @fechaAux date
+
+
+   if @fecha1>@fecha2
+   BEGIN
+
+
+   select @fechaAux=@fecha2
+   select @fecha2 =@fecha1
+   select @fecha1=@fechaAux
+
+
+   END
+
+
+SELECT top 1 p.nombre
+from Participante p join Inscripcion i on p.participanteID=i.participanteID
+join Torneo t on t.torneoID=i.torneoID
+where t.fecha BETWEEN @fecha1 and @fecha2 and @tipoTorneo=t.tipo
+GROUP by p.nombre
+order by count(i.posicion)
+
+
+
+
+END
+
+
+
+
+
+
+--Datos de prueba
+EXEC proce1 '2000-01-01', '2024-01-01','freestyle'
+EXEC proce1 '2001-01-01', '2001-01-01','freestyle'
+
+
+
+/*b. Realizar un procedimiento almacenado que dada un torneo valide que el mismo esté
+finalizado y que retorne la kiters de otras ciudades que participaron del torneo.*/
+
+Create procedure proce2 @torneoId int
+AS
+BEGIN
+
+
+   if(EXISTS (Select * from Torneo where torneoID=@torneoId))
+   BEGIN
+
+
+       If(@torneoId in(Select torneoID from Torneo where estado ='finalizado'))
+       BEGIN
+
+
+
+
+           Select p.nombre
+           from Participante p join Inscripcion i on i.participanteID=p.participanteID
+           join Torneo t on i.torneoID=t.torneoID
+           where t.torneoID=@torneoId and p.locID not in (select locID from torneo where torneoID=@torneoId)
+
+
+       END
+       else
+       BEGIN
+       print 'El torneo ingresado no se encuentra finalizado'
+
+
+       END
+   END
+   else
+   BEGIN
+   print 'El torneo ingresado no existe'
+   END
+END
+
+
+--Datos de prueba:
+EXEC proce2 4
+EXEC proce2 3
+EXEC proce2 155
+
+
+/*c. Hacer una función que reciba un código de torneo y retorne la cantidad de participantes
+en torneos realizados en el mismo pais.*/
+
+CREATE FUNCTION func1 (@torneoID int)
+RETURNS int as
+
+
+BEGIN
+
+
+DECLARE @cantidadParticipantes int
+
+
+select @cantidadParticipantes = (select count(i.participanteID)
+from Torneo t join Inscripcion i on t.torneoID=i.torneoID
+where t.locID in(Select locID from Torneo where torneoID=@torneoID))
+
+
+return @cantidadParticipantes
+
+
+END
+
+
+
+select dbo.func1(1) As 'Cantidad de participantes'
+
+
+/*d. Hacer una función que, para un participante dado, retorne la cantidad total de primeros
+puestos en diferentes torneos.*/
+create function func2(@participanteID int)
+returns int AS
+BEGIN
+
+
+declare @cantidadDePrimerosPuestos int
+select @cantidadDePrimerosPuestos =(select count(i.participanteID)
+from Inscripcion i
+where i.participanteID=@participanteID and i.posicion=1)
+return @cantidadDePrimerosPuestos
+
+
+
+
+END
+
+
+select dbo.func2(9) As 'Cantidad de total primer puesto'
+
